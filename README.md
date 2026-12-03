@@ -35,6 +35,8 @@ There are also other things that move both at once. Output and demand conditions
 3. **Oil-shock test.** I rerun everything leaving out the three big oil-shock periods (Oct 1973 to Jun 1975, Jan 1979 to Jun 1981, Aug 1990 to Jun 1991) to see how much they drive the results.
 
 4. **Going past 2007.** I swap the policy rate for the 5-year government bond yield and rerun to August 2026 (see below for why).
+5. **Local projections (Jordà, 2005).** A second way to get the same responses. For each horizon h, I regress the change in the variable from t−1 to t+h on today's rate, with the same controls and the same timing assumption as the VAR. Bands use the larger of Newey-West and HC1 standard errors, with t critical values.
+6. **Adding the exchange rate (UK).** I add the BIS sterling effective exchange rate to the UK model. Spec **D** orders it after Bank Rate (the pound can react to the rate within the month). Spec **D2** orders it before (the Bank can react to the pound within the month). Neither is ideal for an asset price, so I treat the two as bracketing the answer. I also add the 12-month change in the exchange rate as a control in the regression.
 
 My main samples stop at 2007. That's on purpose: from 2009 policy rates sat near zero for years (US until 2015, UK until 2021) and central banks used QE instead. A model built on rate changes breaks when rates can't move. But it also means the main results miss the 2022–23 rate rises, so I test the full period separately with bond yields.
 
@@ -50,7 +52,7 @@ My main samples stop at 2007. That's on purpose: from 2009 policy rates sat near
 
 ![Output response](results/output_response.png)
 
-**4. The UK only fits theory under inflation targeting.** Over 1975–2007, UK prices go up after a rate rise in every version. From October 1992 on, prices fall by about **1.1% after four years** (spec C, band just touching zero with only 15 years of data). The regression with controls gives **−0.30 points** at 24 months (s.e. 0.06).
+**4. The UK only fits theory under inflation targeting.** Over 1975–2007, UK prices go up after a rate rise in every version. From October 1992 on, prices fall by about **1.1% after four years** (spec C, band includes zero, with only 15 years of data). The regression with controls gives **−0.30 points** at 24 months (s.e. 0.06).
 
 **5. The US after 1984 still points the wrong way.** This is a known issue with this method (Ramey, 2016). Once a central bank is predictable, very few rate moves are real surprises, so it's hard to isolate them.
 
@@ -66,6 +68,28 @@ My main samples stop at 2007. That's on purpose: from 2009 policy rates sat near
 
 So the problem isn't mainly the unusual shock periods. It's in normal times too, which points back to the central bank reacting to inflation it expects. The model doesn't see the forecasts the central bank was looking at.
 
+### Local projections
+
+![Local projections vs VAR](results/lp_vs_var.png)
+
+**Prices: the two methods agree.** In all three samples the LP and VAR price responses have the same sign at nearly every horizon and a broadly similar size. For the UK 1975–2007 at 24 months, the LP gives **+1.12%** and the VAR **+1.16%**. So the UK price puzzle is not something the VAR creates. LP bands are usually wider, but not always.
+
+**Output: they only agree in the short run.** Both show output falling. But in the US at 24 months the LP fall is bigger (**−2.05%** vs **−1.28%**), and in both countries the LP output response dies out faster. So the LP does not confirm the size or length of the VAR output fall.
+
+**The 1992–2007 sample is too short for LP to say much past 2 years.** It has about 120 to 180 months for 50+ coefficients. LP results there from about 24 months on are indicative only, so I don't treat them as findings. That includes an output rise at 24 and 36 months that the VAR doesn't show. The same goes for the few places where only the LP band excludes zero at 48 months.
+
+### Adding the exchange rate (UK)
+
+![UK exchange rate](results/uk_exchange_rate.png)
+
+**It doesn't remove the UK price puzzle.** Over 1975–2007, prices are still higher 24 months after a rate rise: **+1.16%** (C), **+1.18%** (D), **+1.14%** (D2), all with bands above zero. The LP gives **+1.10%** for both D and D2. The output fall is unchanged at about **−1.4%** after 24 months, still significant.
+
+**After 1992 it barely changes anything.** At 48 months prices are **−1.14%** (C), **−1.10%** (D), **−0.89%** (D2). The bands get wider and all the D and D2 bands include zero. So in the VAR, the exchange rate doesn't make the post-1992 price fall significant either.
+
+**The regression doesn't move.** For 1992–2007 at 24 months, the effect is **−0.30 points** without the fx control and **−0.32** with it (s.e. 0.06). For 1975–2007 it stays at **+0.08**.
+
+**The pound itself.** After 1992 it strengthens on impact, by **2.0%** [0.5, 3.4] under D, as theory says. Over 1975–2007 it first weakens (**−0.51%** [−0.91, −0.10]) and only strengthens by about 1% after 6 months. That is a mild "exchange rate puzzle". A possible cause: some large shocks may fall in sterling-crisis months (like 1976 and 1984–85), when the Bank raised rates to defend a falling pound. A recursive ordering can't separate those.
+
 ### Going past 2007
 
 ![Extended to 2026](results/extended_to_2026.png)
@@ -74,7 +98,7 @@ Bond yields kept moving when policy rates were stuck at zero, because they react
 
 **First, the yield works as a stand-in.** Up to 2007, a +1 point rise in the US 5-year yield lowers prices by **1.1% after four years** (band below zero) and output by **1.6%** after two years. That's actually cleaner than the policy-rate results.
 
-**Adding 2008–2026 makes the effects much weaker.** With the full US sample, the price effect is close to zero (+0.15% at four years, wide band) and the output effect roughly halves (−0.7%, borderline significant). The 2-year yield gives the same picture. In the UK nothing is significant over the full period.
+**Adding 2008–2026 makes the effects much weaker.** With the full US sample, the price effect is close to zero (+0.15% at four years, wide band) and the output effect roughly halves (−0.7%, the band just includes zero). The 2-year yield gives the same picture. In the UK, only a short-run wrong-way price rise is significant.
 
 **Why it weakens:**
 - From 2009 to 2021, yields moved a lot for reasons other than policy (QE, global demand for safe bonds), so the "rate shock" becomes noisier
@@ -90,15 +114,20 @@ So the recent period doesn't overturn the theory, but this method can't confirm 
 | Prices fall after a rate rise | Partly: only with controls, weak | Partly: only after 1992 |
 | Effect takes 1 to 2+ years | Yes | Yes |
 | Oil shocks explain the wrong-way effect | No, only the raw correlation | No |
-| Still holds when extended to 2026 | Weaker, mostly not significant | Not significant |
+| Still holds when extended to 2026 | Weaker, mostly not significant | Not significant, apart from a short-run wrong-way price rise |
+| The pound strengthens after a rate rise | n/a | Yes after 1992 with the pound ordered after the rate (not clearly with it before); over 1975–2007 only after about 6 months |
+| Adding the exchange rate removes the UK price puzzle | n/a | No |
+| Local projections agree with the VAR | Prices yes; output only in the short run | Prices yes; output only in the short run |
 
-**So far:** rate rises clearly slowed the economy before 2008. The effect on inflation is there, but it's weaker, slower and more dependent on the monetary regime than the textbook makes it sound. After 2008 this method can't pin it down.
+**So far:** rate rises clearly slowed the economy before 2008. The effect on inflation is there, but it's weaker, slower and more dependent on the monetary regime than the textbook makes it sound. The UK price puzzle survives both a second method and the exchange rate. After 2008 this method can't pin it down.
 
 ### Limitations
 
 - The model assumes rates don't affect prices or output in the same month
 - I use US commodity prices (PPI) as the commodity control for both countries
-- The UK model doesn't include the exchange rate yet, which matters a lot for the UK
+- Both exchange rate orderings are restrictive. Results depend on the recursive ordering
+- LP bands in the short 1992–2007 sample are unreliable from about 24 months on
+- The VAR percentile bootstrap bands are often lopsided around the point estimate
 - UK CPI before 1988 comes from OECD data, spliced onto the ONS series
 - The main results stop at 2007. The extension to 2026 uses 5-year yields, which also move with things other than policy (QE, term premia, global bond demand)
 - The UK 5-year gilt series only starts in 1982
@@ -107,17 +136,16 @@ So the recent period doesn't overturn the theory, but this method can't confirm 
 
 | Next step | What I expect |
 |---|---|
-| Add the sterling exchange rate to the UK model | A stronger pound cuts import prices, so this should fix a lot of the pre-1992 UK result |
-| Local projections (Jordà, 2005) | Same signs as the VAR, with wider bands |
-| Rate surprises from central bank announcement days | Cleaner shocks. Research using these finds prices fall clearly, even after 1984 |
+| Rate surprises from central bank announcement days | I expect cleaner shocks. Studies using these (for example Miranda-Agrippino and Ricco, 2021) find prices fall, even after 1984. Should also fix the problem of the rate and the pound reacting to each other in the same month |
 | Add central bank forecasts as controls | Should remove the "reacting to expected inflation" problem the oil test pointed to |
 | Shadow rates for 2009–2021 | A closer measure of policy at zero than bond yields; should give clearer post-2008 results |
+| Bias-corrected bootstrap (Kilian, 1998) for the VAR bands | Better centred bands, small changes to the results |
 | Claim 2: does money supply cause inflation? | Theory says yes in the long run. I expect a weak link in low-inflation periods |
 | Claim 3: the Phillips curve | Lower unemployment should push inflation up. I expect this link to have flattened since the 1990s |
 
 ## Data
 
-US: FRED. UK: ONS (CPI, unemployment, industrial production), Bank of England (Bank Rate), OECD via FRED (CPI before 1988). Details in [`data/README.md`](data/README.md).
+US: FRED. UK: ONS (CPI, unemployment, industrial production), Bank of England (Bank Rate), OECD via FRED (CPI before 1988), BIS via FRED (sterling effective exchange rate). Details in [`data/README.md`](data/README.md).
 
 ## Run it
 
@@ -130,9 +158,10 @@ pytest                      # tests, including a check against statsmodels' VAR
 ## Structure
 
 ```
-run_analysis.py      regressions, VARs, oil-shock test, extension to 2026, charts
+run_analysis.py      regressions, VARs, local projections, oil-shock test, exchange rate, extension to 2026, charts
 src/load_data.py     builds the US and UK monthly panels
 src/var.py           VAR, impulse responses, bootstrap
+src/lp.py            local projections
 tests/               unit tests
 data/raw/            source data as downloaded
 results/             summary tables and charts
