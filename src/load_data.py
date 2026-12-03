@@ -20,7 +20,10 @@ provider's coverage); NaN = outside coverage or a known unmeasured announcement.
     jk_mp_pm, jk_cbi_pm          "poor man's" sign-restriction MP and CB information shocks
     jk_mp_median, jk_cbi_median  median-rotation MP and CB information shocks
     jk_pc1                       policy surprise factor (= MP + CBI, except where noted)
-    Units: % p.a. (pc1 scaled to the std. dev. of the 3rd Eurodollar/SOFR future surprise).
+    Units: % p.a. (pc1 scaled to the std. dev. of the ED4 surprise: 4th Eurodollar future,
+    SOFR future from 2022). The "poor man's" split assigns each announcement's whole pc1
+    to either MP or CBI, so jk_mp_pm (jk_cbi_pm) is 0 at announcements classified as the
+    other type; a month is nonzero only if it has an announcement of that type.
 
     UK (UKMPD, Braun, Miranda-Agrippino and Saha 2024; Jun 1997 to Nov 2025):
     ukmpd_target, ukmpd_path, ukmpd_qe              sum over all events in the month

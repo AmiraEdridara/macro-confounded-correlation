@@ -277,3 +277,144 @@ UK,inflation targeting,LP D2 (prices),36,-0.422,-1.431,0.586
 UK,inflation targeting,LP D2 (prices),48,-0.58,-1.17,0.01
 UK,inflation targeting,regression with controls + fx,12,-0.112,-0.194,-0.029
 UK,inflation targeting,regression with controls + fx,24,-0.316,-0.422,-0.21
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_mp_pm first-stage robust F,0,5.516,,
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_mp_pm first-stage bootstrap F,0,3.209,,
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_mp_pm instrument months,0,359.0,,
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_mp_pm (prices),12,0.298,-3.184,2.509
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_mp_pm (prices),24,0.115,-3.04,1.825
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_mp_pm (prices),36,-0.089,-3.02,1.22
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_mp_pm (prices),48,-0.159,-2.682,1.164
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_mp_pm (output),12,0.241,-7.429,4.821
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_mp_pm (output),24,-1.119,-7.175,2.767
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_mp_pm (output),36,-1.272,-4.615,2.161
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_mp_pm (output),48,-0.829,-3.015,1.991
+US,proxy VAR 1979-07 to 2019-12,"recursive same VAR, yield last (prices)",12,0.418,0.125,0.652
+US,proxy VAR 1979-07 to 2019-12,"recursive same VAR, yield last (prices)",24,0.246,-0.198,0.562
+US,proxy VAR 1979-07 to 2019-12,"recursive same VAR, yield last (prices)",36,-0.004,-0.428,0.367
+US,proxy VAR 1979-07 to 2019-12,"recursive same VAR, yield last (prices)",48,-0.109,-0.442,0.224
+US,proxy VAR 1979-07 to 2019-12,"recursive same VAR, yield last (output)",12,-0.12,-0.801,0.724
+US,proxy VAR 1979-07 to 2019-12,"recursive same VAR, yield last (output)",24,-1.191,-2.015,-0.133
+US,proxy VAR 1979-07 to 2019-12,"recursive same VAR, yield last (output)",36,-1.227,-1.783,-0.101
+US,proxy VAR 1979-07 to 2019-12,"recursive same VAR, yield last (output)",48,-0.618,-0.986,0.42
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_pc1 first-stage robust F,0,6.517,,
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_pc1 first-stage bootstrap F,0,5.183,,
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_pc1 instrument months,0,359.0,,
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_pc1 (prices),12,0.513,-1.415,1.845
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_pc1 (prices),24,0.322,-1.447,1.406
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_pc1 (prices),36,0.09,-1.655,1.106
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_pc1 (prices),48,-0.015,-1.713,1.007
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_pc1 (output),12,-0.43,-6.754,3.191
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_pc1 (output),24,-1.81,-6.487,0.917
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_pc1 (output),36,-1.897,-5.641,0.426
+US,proxy VAR 1979-07 to 2019-12,proxy SVAR jk_pc1 (output),48,-1.362,-4.195,0.644
+US,proxy VAR 1990-01 to 2019-12,proxy SVAR jk_mp_pm first-stage robust F,0,4.143,,
+US,proxy VAR 1990-01 to 2019-12,proxy SVAR jk_mp_pm first-stage bootstrap F,0,2.693,,
+US,proxy VAR 1990-01 to 2019-12,proxy SVAR jk_mp_pm instrument months,0,348.0,,
+US,proxy VAR 1990-01 to 2019-12,proxy SVAR jk_mp_pm (prices),12,0.282,-4.118,4.885
+US,proxy VAR 1990-01 to 2019-12,proxy SVAR jk_mp_pm (prices),24,0.476,-2.587,3.187
+US,proxy VAR 1990-01 to 2019-12,proxy SVAR jk_mp_pm (prices),36,0.443,-2.514,3.112
+US,proxy VAR 1990-01 to 2019-12,proxy SVAR jk_mp_pm (prices),48,0.432,-2.33,2.959
+US,proxy VAR 1990-01 to 2019-12,proxy SVAR jk_mp_pm (output),12,0.637,-14.036,12.118
+US,proxy VAR 1990-01 to 2019-12,proxy SVAR jk_mp_pm (output),24,0.155,-7.685,7.157
+US,proxy VAR 1990-01 to 2019-12,proxy SVAR jk_mp_pm (output),36,-1.104,-9.187,3.67
+US,proxy VAR 1990-01 to 2019-12,proxy SVAR jk_mp_pm (output),48,-1.305,-6.486,3.41
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path first-stage robust F,0,2.351,,
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path first-stage bootstrap F,0,2.102,,
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path instrument months,0,268.0,,
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path (prices),12,0.445,-5.696,5.698
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path (prices),24,0.262,-7.694,7.118
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path (prices),36,0.04,-7.951,7.957
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path (prices),48,-0.193,-8.2,8.165
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path (output),12,-0.332,-6.463,6.475
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path (output),24,-0.603,-9.438,10.52
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path (output),36,-0.164,-9.317,12.023
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path (output),48,0.376,-8.372,10.903
+UK,proxy VAR 1982-01 to 2019-12,"recursive same VAR, yield last (prices)",12,0.633,0.156,0.918
+UK,proxy VAR 1982-01 to 2019-12,"recursive same VAR, yield last (prices)",24,0.857,0.07,1.275
+UK,proxy VAR 1982-01 to 2019-12,"recursive same VAR, yield last (prices)",36,0.79,-0.219,1.301
+UK,proxy VAR 1982-01 to 2019-12,"recursive same VAR, yield last (prices)",48,0.6,-0.478,1.161
+UK,proxy VAR 1982-01 to 2019-12,"recursive same VAR, yield last (output)",12,-0.555,-1.359,0.255
+UK,proxy VAR 1982-01 to 2019-12,"recursive same VAR, yield last (output)",24,-1.097,-2.026,0.076
+UK,proxy VAR 1982-01 to 2019-12,"recursive same VAR, yield last (output)",36,-0.97,-1.772,0.546
+UK,proxy VAR 1982-01 to 2019-12,"recursive same VAR, yield last (output)",48,-0.473,-1.238,1.134
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target first-stage robust F,0,3.188,,
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target first-stage bootstrap F,0,3.138,,
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target instrument months,0,268.0,,
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target (prices),12,1.136,-1.992,6.052
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target (prices),24,1.437,-2.631,7.559
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target (prices),36,1.459,-2.919,8.636
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target (prices),48,1.439,-3.05,9.769
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target (output),12,3.05,-3.472,14.209
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target (output),24,1.732,-5.318,10.083
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target (output),36,0.996,-7.224,9.303
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target (output),48,0.861,-6.886,8.2
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path_mpc first-stage robust F,0,1.377,,
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path_mpc first-stage bootstrap F,0,1.764,,
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path_mpc instrument months,0,268.0,,
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path_mpc (prices),12,-0.601,-7.285,7.631
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path_mpc (prices),24,-1.178,-11.702,6.836
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path_mpc (prices),36,-1.596,-12.603,7.729
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path_mpc (prices),48,-1.937,-13.595,7.431
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path_mpc (output),12,-1.087,-8.942,6.706
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path_mpc (output),24,-0.56,-11.857,13.942
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path_mpc (output),36,0.526,-10.596,14.219
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_path_mpc (output),48,1.307,-7.023,16.643
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target_mpc first-stage robust F,0,2.689,,
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target_mpc first-stage bootstrap F,0,2.307,,
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target_mpc instrument months,0,268.0,,
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target_mpc (prices),12,0.869,-2.159,5.014
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target_mpc (prices),24,1.024,-3.751,7.755
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target_mpc (prices),36,0.961,-4.718,7.774
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target_mpc (prices),48,0.905,-4.587,8.654
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target_mpc (output),12,3.264,-5.869,21.665
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target_mpc (output),24,2.219,-5.552,14.342
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target_mpc (output),36,1.631,-6.191,12.027
+UK,proxy VAR 1982-01 to 2019-12,proxy SVAR ukmpd_target_mpc (output),48,1.527,-6.434,9.992
+US,LP-IV 1990-02 to 2019-12,LP-IV jk_mp_pm first-stage robust F,0,5.24,4.126,5.291
+US,LP-IV 1990-02 to 2019-12,LP-IV jk_mp_pm first-stage max-se F,0,5.24,2.291,5.24
+US,LP-IV 1990-02 to 2019-12,LP-IV jk_mp_pm (prices),12,-1.939,-5.556,1.678
+US,LP-IV 1990-02 to 2019-12,LP-IV jk_mp_pm (prices),24,-0.929,-4.119,2.261
+US,LP-IV 1990-02 to 2019-12,LP-IV jk_mp_pm (prices),36,-1.776,-4.92,1.368
+US,LP-IV 1990-02 to 2019-12,LP-IV jk_mp_pm (prices),48,-2.496,-6.093,1.1
+US,LP-IV 1990-02 to 2019-12,LP-IV jk_mp_pm (output),12,-0.832,-10.525,8.86
+US,LP-IV 1990-02 to 2019-12,LP-IV jk_mp_pm (output),24,2.167,-10.802,15.136
+US,LP-IV 1990-02 to 2019-12,LP-IV jk_mp_pm (output),36,0.382,-10.513,11.276
+US,LP-IV 1990-02 to 2019-12,LP-IV jk_mp_pm (output),48,6.72,-4.225,17.666
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path first-stage robust F,0,3.555,1.552,3.555
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path first-stage max-se F,0,3.555,1.552,3.555
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path (prices),12,1.433,-3.368,6.235
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path (prices),24,5.319,-2.388,13.025
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path (prices),36,5.799,-2.349,13.946
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path (prices),48,-2.551,-10.496,5.394
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path (output),12,13.571,-4.651,31.793
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path (output),24,15.172,-3.231,33.575
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path (output),36,12.692,-6.583,31.966
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path (output),48,16.345,-14.594,47.285
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_target first-stage robust F,0,1.925,1.138,2.151
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_target first-stage max-se F,0,1.925,1.138,2.151
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_target (prices),12,4.651,-3.201,12.502
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_target (prices),24,6.015,-4.83,16.86
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_target (prices),36,4.744,-4.562,14.05
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_target (prices),48,3.797,-5.087,12.681
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_target (output),12,1.909,-17.816,21.633
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_target (output),24,10.536,-18.525,39.597
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_target (output),36,7.111,-19.7,33.921
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_target (output),48,-2.362,-22.054,17.329
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path zlag1 first-stage robust F,0,3.71,1.581,3.772
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path zlag1 first-stage max-se F,0,3.71,1.581,3.772
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path zlag1 (prices),12,1.401,-3.441,6.242
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path zlag1 (prices),24,5.397,-2.616,13.41
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path zlag1 (prices),36,5.024,-3.089,13.137
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path zlag1 (prices),48,-4.279,-13.652,5.095
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path zlag1 (output),12,16.832,-3.327,36.991
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path zlag1 (output),24,17.918,-2.556,38.392
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path zlag1 (output),36,17.428,-5.014,39.871
+UK,LP-IV 1997-06 to 2019-12,LP-IV ukmpd_path zlag1 (output),48,23.344,-16.038,62.727
+US,proxy VAR 1979-07 to 2019-12,diagnostic jk_mp_pm first-stage robust F vs policy rate,0,28.659,,
+US,proxy VAR 1979-07 to 2019-12,diagnostic jk_pc1 first-stage robust F vs policy rate,0,37.09,,
+US,proxy VAR 1990-01 to 2019-12,diagnostic jk_mp_pm first-stage robust F vs policy rate,0,19.668,,
+UK,proxy VAR 1982-01 to 2019-12,diagnostic ukmpd_path first-stage robust F vs policy rate,0,1.063,,
+UK,proxy VAR 1982-01 to 2019-12,diagnostic ukmpd_target first-stage robust F vs policy rate,0,15.02,,
+UK,proxy VAR 1982-01 to 2019-12,diagnostic ukmpd_path_mpc first-stage robust F vs policy rate,0,0.423,,
+UK,proxy VAR 1982-01 to 2019-12,diagnostic ukmpd_target_mpc first-stage robust F vs policy rate,0,17.14,,
+US,proxy VAR 1979-07 to 2019-12,"diagnostic jk_mp_pm first-stage robust F, drop 5 largest |z|",0,1.158,,

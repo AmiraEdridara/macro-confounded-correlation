@@ -5,7 +5,8 @@ import pytest
 import statsmodels.api as sm
 from statsmodels.sandbox.regression.gmm import IV2SLS
 
-from src.proxy import _simulate_fast, irf_from_impact, lp_iv, proxy_svar
+from src.proxy import (_simulate_fast, _union_ar, ar_confidence_set, irf_from_impact, lp_iv,
+                       proxy_ar_set, proxy_svar)
 from src.var import VARFit, fit_var
 from src.var import _simulate as var_simulate
 
@@ -171,3 +172,83 @@ def test_rejects_gaps_and_missing_values(big):
     bad.iloc[50, 0] = np.nan
     with pytest.raises(AssertionError):
         lp_iv(bad, "y1", "r", z, lags=2, horizon=2)
+
+
+# ---------------------------------------------------------------- AR sets
+
+def _grid_accept(a, c, vaa, vac, vcc, crit, grid):
+    g = a - grid * c
+    return g ** 2 <= crit ** 2 * (vaa - 2 * grid * vac + grid ** 2 * vcc)
+
+
+@pytest.mark.parametrize("a,c,vaa,vac,vcc,kind", [
+    (2.0, 1.0, 0.3, 0.05, 0.04, "interval"),    # strong first stage (c^2/vcc = 25)
+    (0.5, 0.3, 0.2, 0.01, 0.04, "rays"),        # weak, numerator significant
+    (0.1, 0.1, 0.2, 0.00, 0.04, "all"),         # weak, nothing significant
+])
+def test_ar_set_matches_grid(a, c, vaa, vac, vcc, kind):
+    crit = 1.645
+    res = ar_confidence_set(a, c, vaa, vac, vcc, crit)
+    assert res[0] == kind
+    grid = np.linspace(-200, 200, 400001)
+    acc = _grid_accept(a, c, vaa, vac, vcc, crit, grid)
+    if kind == "interval":
+        mine = (grid >= res[1]) & (grid <= res[2])
+    elif kind == "rays":
+        mine = (grid <= res[1]) | (grid >= res[2])
+    else:
+        mine = np.ones_like(grid, dtype=bool)
+    assert (mine != acc).sum() <= 2               # grid points exactly at the boundary
+    assert _grid_accept(a, c, vaa, vac, vcc, crit, np.array([a / c]))[0]  # point is always in
+
+
+def test_union_ar_matches_grid():
+    grid = np.linspace(-50, 50, 100001)
+    def member(s):
+        if s[0] == "interval":
+            return (grid >= s[1]) & (grid <= s[2])
+        if s[0] == "rays":
+            return (grid <= s[1]) | (grid >= s[2])
+        return np.ones_like(grid, dtype=bool)
+    sets = [("interval", -1.0, 2.0), ("interval", 0.0, 3.0), ("rays", -1.5, 4.0),
+            ("rays", -3.0, 1.0), ("rays", 0.5, 6.0), ("all", -np.inf, np.inf)]
+    for s1 in sets:
+        for s2 in sets:
+            if not (member(s1) & member(s2) & (np.abs(grid - 0.0) < 0.6)).any() and "all" not in (s1[0], s2[0]):
+                continue                              # both sets must share the point estimate
+            u = _union_ar(s1, s2)
+            assert ((member(s1) | member(s2)) != member(u)).sum() <= 2
+
+
+def test_lp_iv_ar_bounds_match_statsmodels_ar_regression():
+    """At the AR bound lambda, the robust t-stat on z in the OLS of y - lambda x on
+    [z, W] equals the t critical value under the more lenient of NW and HC1."""
+    df, z = _simulate(600, seed=4)
+    h, lags = 2, 2
+    lp = lp_iv(df, "y1", "r", z, lags=lags, horizon=h)
+    assert lp["ar_kind"][h] == "interval"
+    assert lp["ar_lo"][h] < lp["point"][h] < lp["ar_hi"][h]
+    d = pd.DataFrame({"y": df["y1"].shift(-h) - df["y1"].shift(1), "x": df["r"], "z": z})
+    for lag in range(1, lags + 1):
+        for c in NAMES:
+            d[f"{c}{lag}"] = df[c].shift(lag)
+    d = d.dropna()
+    X = sm.add_constant(d.drop(columns=["y", "x"]))
+    for lam in (lp["ar_lo"][h], lp["ar_hi"][h]):
+        m = sm.OLS(d["y"] - lam * d["x"], X)
+        t_hac = m.fit(cov_type="HAC", cov_kwds={"maxlags": h + 1}).tvalues["z"]
+        t_hc1 = m.fit(cov_type="HC1").tvalues["z"]
+        assert min(abs(t_hac), abs(t_hc1)) == pytest.approx(lp["tcrit"][h], rel=1e-6)
+
+
+def test_proxy_ar_set_strong_vs_weak():
+    df, z = _simulate(600, seed=12)
+    res = proxy_svar(df, "r", z, p=2, horizon=6, reps=200, seed=3)
+    u = res["fit"].resid
+    gamma = np.cov(u[:, 3], z.to_numpy()[2:], bias=True)[0, 1]
+    assert res["gamma"] == pytest.approx(gamma)
+    kind, lo, hi = proxy_ar_set(res, "y1", 4)
+    assert kind == "interval" and lo < res["point"][4, 0] < hi
+    df, zn = _simulate(600, seed=12, pure_noise=True)
+    weak = proxy_svar(df, "r", zn, p=2, horizon=6, reps=200, seed=3)
+    assert proxy_ar_set(weak, "y1", 4)[0] in ("rays", "all")

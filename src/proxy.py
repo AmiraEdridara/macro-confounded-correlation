@@ -48,8 +48,16 @@ to the VAR but not to b.
 First-stage strength: regression of u_policy on a constant and z over the
 overlap, with heteroskedasticity-robust (HC1) standard errors; F = t^2. With
 one instrument this is also the Montiel Olea and Pflueger (2013) effective F.
-Stock-Yogo/Staiger-Stock rule of thumb: F < 10 signals a weak instrument and
-the bands should not be trusted.
+Thresholds: the Staiger-Stock rule of thumb F < 10 (derived for homoskedastic
+errors) flags a weak instrument; under heteroskedasticity/serial correlation
+the Montiel Olea-Pflueger critical value for at most 10% worst-case bias (5%
+test, one instrument) is about 23. A second, bootstrap-based F is returned:
+F_boot = gamma^2 / Var(gamma*), with gamma = cov(u_policy, z) and Var(gamma*)
+its variance across the bootstrap draws (block bootstrap by default, so it is
+also robust to serial correlation). Below either threshold the bootstrap and
+Wald bands are unreliable (and the bootstrap distribution can be off-centre,
+leaving the point estimate near a band edge); the Anderson-Rubin sets below
+remain valid and are the inference to report.
 
 Inference. Two residual-based bootstraps that resample the VAR residuals AND
 the instrument jointly, keeping their contemporaneous covariance, which is
@@ -80,6 +88,28 @@ population object as the normalised proxy-SVAR IRF if the VAR is correctly
 specified (Plagborg-Moller and Wolf 2021). Standard errors follow src/lp.py:
 both Newey-West (maxlags = h + 1) and HC1 are computed and the larger is used,
 with Student-t critical values on nobs - regressors degrees of freedom.
+
+Weak-instrument-robust (Anderson-Rubin type) confidence sets
+-------------------------------------------------------------
+Both IRFs are ratios theta = a / c, where c is the first-stage covariance
+(proxy SVAR: cov(u_policy, z); LP-IV: coefficient of policy_t on z_t) and a
+the matching reduced-form object (proxy SVAR: horizon-h MA coefficients times
+cov(u, z); LP-IV: coefficient of y_{t+h} - y_{t-1} on z_t). Wald bands from
+the ratio break down when c is close to zero (weak instrument). The AR set
+inverts the test of H0: a - lambda * c = 0, which is linear in the
+estimates and so stays valid however weak the instrument is (Anderson and
+Rubin 1949; for proxy SVARs, Montiel Olea, Stock and Watson 2021, J. Econometrics):
+
+    AR set = { lambda : (a - lambda c)^2 <= crit^2 * Var(a - lambda c) }.
+
+The set is a bounded interval only if the first stage is itself significant
+at the same level (c^2 / Var(c) > crit^2); otherwise it is unbounded (the
+whole line, or two rays). Variances: for the proxy SVAR, the covariance of
+(a, c) across the bootstrap draws (so VAR coefficient uncertainty is
+included); MSW 2021 use the delta method instead. For LP-IV, the joint
+sandwich covariance of the reduced-form and first-stage coefficients, both
+Newey-West (maxlags h + 1) and HC1; a value is accepted if either accepts it,
+mirroring the max(se) rule above (conservative).
 """
 
 from dataclasses import dataclass
@@ -191,7 +221,8 @@ def proxy_svar(df: pd.DataFrame, policy: str = "rate", instrument=None, p: int =
       first_stage {coef, se_hc1, F_robust, F, nobs}, n_instrument,
       instrument_span (first, last month used), fit, method, block_length,
       n_failed (bootstrap draws discarded: fewer than 24 instrument months or
-      zero first-stage covariance).
+      zero first-stage covariance), gamma (first-stage covariance on the
+      overlap), gamma_draws, F_boot = gamma^2 / Var(gamma*) (nan if reps=0).
     """
     assert instrument is not None, "instrument is required"
     df, z = _split_instrument(df, instrument)
@@ -206,6 +237,8 @@ def proxy_svar(df: pd.DataFrame, policy: str = "rate", instrument=None, p: int =
     assert n_inst >= 24, f"only {n_inst} instrument months overlap the VAR residuals"
 
     impact = _impact(fit.resid, zr, avail, j)
+    uc = fit.resid[avail, j] - fit.resid[avail, j].mean()
+    gamma = float(uc @ (zr[avail] - zr[avail].mean()) / n_inst)
     point = irf_from_impact(fit, impact, horizon)
     fs = _hc1_first_stage(fit.resid[avail, j], zr[avail])
     used_idx = df.index[p:][avail]
@@ -214,6 +247,7 @@ def proxy_svar(df: pd.DataFrame, policy: str = "rate", instrument=None, p: int =
     T = fit.resid.shape[0]
     rng = np.random.default_rng(seed)
     draws = np.full((reps, horizon + 1, k), np.nan)
+    gamma_draws = np.full(reps, np.nan)        # first-stage cov(u_policy, z) per draw
     n_failed = 0
     if method == "mbb":
         l = block_length or default_block_length(T)
@@ -251,6 +285,7 @@ def proxy_svar(df: pd.DataFrame, policy: str = "rate", instrument=None, p: int =
             n_failed += 1
             continue
         draws[r] = irf_from_impact(fb, c / c[j], horizon)
+        gamma_draws[r] = c[j] / a_b.sum()
 
     if reps:
         a = (1 - level) / 2
@@ -261,7 +296,66 @@ def proxy_svar(df: pd.DataFrame, policy: str = "rate", instrument=None, p: int =
     return {"point": point, "lo": lo, "hi": hi, "draws": draws, "names": fit.names,
             "impact": impact, "first_stage": fs, "n_instrument": n_inst,
             "instrument_span": (used_idx[0], used_idx[-1]), "fit": fit,
-            "method": method, "block_length": l, "n_failed": n_failed, "level": level}
+            "method": method, "block_length": l, "n_failed": n_failed, "level": level,
+            "gamma": gamma, "gamma_draws": gamma_draws,
+            "F_boot": (gamma ** 2 / np.nanvar(gamma_draws, ddof=1)
+                       if reps and np.isfinite(gamma_draws).sum() > 1 else np.nan)}
+
+
+# ---------------------------------------------------------------- AR sets
+
+def ar_confidence_set(a: float, c: float, vaa: float, vac: float, vcc: float,
+                      crit: float) -> tuple:
+    """Set of lambda with (a - lambda c)^2 <= crit^2 Var(a - lambda c).
+
+    Returns (kind, lo, hi): kind "interval" -> [lo, hi]; "rays" ->
+    (-inf, lo] U [hi, inf); "all" -> the real line (lo = -inf, hi = inf).
+    """
+    k = crit ** 2
+    A = c * c - k * vcc
+    B = -2.0 * (a * c - k * vac)
+    C = a * a - k * vaa
+    disc = B * B - 4 * A * C
+    if A > 0:
+        # Non-empty in the just-identified case (lambda = a/c is always accepted)
+        r = np.sqrt(max(disc, 0.0))
+        return "interval", (-B - r) / (2 * A), (-B + r) / (2 * A)
+    if disc < 0 or A == 0:
+        return "all", -np.inf, np.inf
+    r = np.sqrt(disc)
+    lo, hi = sorted([(-B - r) / (2 * A), (-B + r) / (2 * A)])
+    return "rays", lo, hi
+
+
+def proxy_ar_set(res: dict, var: str, h: int) -> tuple:
+    """AR set for the proxy-SVAR response of `var` at horizon h, using the
+    bootstrap covariance of (numerator, first-stage covariance). Level as in res."""
+    j = res["names"].index(var)
+    g = res["gamma_draws"]
+    a_d = res["draws"][:, h, j] * g
+    ok = ~np.isnan(a_d)
+    V = np.cov(np.vstack([a_d[ok], g[ok]]))
+    crit = stats.norm.ppf(0.5 + res["level"] / 2)
+    return ar_confidence_set(res["point"][h, j] * res["gamma"], res["gamma"],
+                             V[0, 0], V[0, 1], V[1, 1], crit)
+
+
+def _union_ar(s1: tuple, s2: tuple) -> tuple:
+    """Union of two AR sets that both contain the point estimate."""
+    if s1[0] == "interval" and s2[0] == "interval":
+        return "interval", min(s1[1], s2[1]), max(s1[2], s2[2])
+    if "all" in (s1[0], s2[0]):
+        return "all", -np.inf, np.inf
+    if s1[0] == "rays" and s2[0] == "rays":
+        lo, hi = max(s1[1], s2[1]), min(s1[2], s2[2])
+        return ("rays", lo, hi) if lo < hi else ("all", -np.inf, np.inf)
+    rays, iv = (s1, s2) if s1[0] == "rays" else (s2, s1)
+    lo, hi = rays[1], rays[2]
+    if iv[1] <= lo:
+        lo = max(lo, iv[2])
+    if iv[2] >= hi:
+        hi = min(hi, iv[1])
+    return ("rays", lo, hi) if lo < hi else ("all", -np.inf, np.inf)
 
 
 # ---------------------------------------------------------------- LP-IV
@@ -292,6 +386,28 @@ def _iv_fit(y, x, z, W, maxlags):
     return beta[0], np.sqrt(Vh[0, 0]), np.sqrt(V1[0, 0]), n - kreg
 
 
+def _lp_reduced_form_moments(y, x, z, W, maxlags):
+    """(a, c, Vaa, Vac, Vcc) for the coefficients on z of y and x on [z, W],
+    once with Newey-West (Bartlett, maxlags) and once with HC1 covariance."""
+    n = len(y)
+    Z = np.column_stack([z, W])
+    ZZi = np.linalg.inv(Z.T @ Z)
+    by, bx = ZZi @ Z.T @ y, ZZi @ Z.T @ x
+    gy, gx = Z * (y - Z @ by)[:, None], Z * (x - Z @ bx)[:, None]
+    G = np.hstack([gy, gx])                   # scores for (beta_y, beta_x)
+    S = G.T @ G
+    m = Z.shape[1]
+    D = np.zeros((2 * m, 2 * m))
+    D[:m, :m] = D[m:, m:] = ZZi
+    V1 = D @ S @ D.T * n / (n - m)
+    for L in range(1, maxlags + 1):
+        w = 1 - L / (maxlags + 1)
+        GL = G[L:].T @ G[:-L]
+        S = S + w * (GL + GL.T)
+    Vh = D @ S @ D.T
+    return [(by[0], bx[0], V[0, 0], V[0, m], V[m, m]) for V in (Vh, V1)]
+
+
 def lp_iv(df: pd.DataFrame, response: str, policy: str = "rate", instrument=None,
           controls=None, lags: int = 12, horizon: int = 48, instrument_lags: int = 0,
           level: float = 0.90) -> dict:
@@ -310,7 +426,9 @@ def lp_iv(df: pd.DataFrame, response: str, policy: str = "rate", instrument=None
     At each h the sample is the months t with y_{t+h}, all lags and z_t (and
     its lags) available inside df. Returns dict of arrays of length horizon+1:
       point, se_hac (NW, maxlags h+1), se_hc1, se = max, tcrit, lo, hi, nobs,
-      F_robust (HC1 first-stage F of policy_t on z_t given the controls), F.
+      F_robust (HC1 first-stage F of policy_t on z_t given the controls),
+      F_max_se (same, with max(Newey-West maxlags h+1, HC1) se as for the bands), F,
+      ar_lo, ar_hi, ar_kind (weak-IV-robust AR set at `level`, see module docstring).
     """
     assert instrument is not None, "instrument is required"
     df, z = _split_instrument(df, instrument)
@@ -331,9 +449,10 @@ def lp_iv(df: pd.DataFrame, response: str, policy: str = "rate", instrument=None
         base[f"z_l{lag}"] = zs.shift(lag)
 
     n = horizon + 1
-    keys = ("point", "se_hac", "se_hc1", "se", "tcrit", "F_robust", "F")
+    keys = ("point", "se_hac", "se_hc1", "se", "tcrit", "F_robust", "F_max_se", "F", "ar_lo", "ar_hi")
     out = {k: np.empty(n) for k in keys}
     out["nobs"] = np.empty(n, dtype=int)
+    out["ar_kind"] = []
     for h in range(n):
         d = base.copy()
         d["y"] = df[response].shift(-h) - df[response].shift(1)
@@ -347,14 +466,19 @@ def lp_iv(df: pd.DataFrame, response: str, policy: str = "rate", instrument=None
         out["tcrit"][h] = stats.t.ppf(0.5 + level / 2, dfr)
         out["nobs"][h] = len(d)
         # First stage: x on z and W (OLS = IV with z instrumenting itself)
-        g, _, g_hc1, _ = _iv_fit(x, zz, zz, W, 0)
+        g, g_hac, g_hc1, _ = _iv_fit(x, zz, zz, W, h + 1)
         out["F_robust"][h] = (g / g_hc1) ** 2
+        out["F_max_se"][h] = (g / max(g_hac, g_hc1)) ** 2   # same se rule as the bands
         Xf = np.column_stack([zz, W])
         coef, *_ = np.linalg.lstsq(Xf, x, rcond=None)
         e = x - Xf @ coef
         s2 = e @ e / (len(x) - Xf.shape[1])
         se_ols = np.sqrt(s2 * np.linalg.inv(Xf.T @ Xf)[0, 0])
         out["F"][h] = (coef[0] / se_ols) ** 2
+        ar = _union_ar(*[ar_confidence_set(*m, out["tcrit"][h])
+                         for m in _lp_reduced_form_moments(y, x, zz, W, h + 1)])
+        out["ar_kind"].append(ar[0])
+        out["ar_lo"][h], out["ar_hi"][h] = ar[1], ar[2]
     out["lo"] = out["point"] - out["tcrit"] * out["se"]
     out["hi"] = out["point"] + out["tcrit"] * out["se"]
     return out

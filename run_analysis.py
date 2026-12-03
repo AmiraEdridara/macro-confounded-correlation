@@ -25,6 +25,7 @@ import statsmodels.api as sm
 from src.load_data import load
 from src.var import bootstrap_irf
 from src.lp import local_projection
+from src.proxy import lp_iv, proxy_ar_set, proxy_svar
 
 OUT = Path(__file__).resolve().parent / "results"
 LAGS = 12
@@ -184,6 +185,7 @@ def main() -> None:
     extended_analysis(lines, rows, boots)
     lp_analysis(lines, rows, boots)
     fx_analysis(lines, rows, boots)
+    hf_surprises_analysis(lines, rows, boots)
 
     text = "\n".join(lines)
     print(text)
@@ -514,6 +516,329 @@ def plot_exchange_rate(boots: dict) -> None:
              ha="center", fontsize=8, color="#555")
     fig.tight_layout()
     fig.savefig(OUT / "uk_exchange_rate.png", dpi=150, bbox_inches="tight")
+
+
+# ---------------------------------------------------------------------------
+# High-frequency policy surprises as external instruments.
+#
+# Motivation. The recursive VAR cannot separate the central bank reacting to
+# expected inflation (which it sees in its forecasts, the model does not) from
+# the effect of its policy; that is one explanation for the price puzzle.
+# Surprises in futures/OIS rates measured in a narrow window around policy
+# announcements are plausibly exogenous to the state of the economy: little
+# other news arrives in those minutes, and anything already expected is priced
+# before the window opens. Raw surprises can still carry the "central bank
+# information effect": the market learns about the economy from the
+# announcement (a hike read as "the Fed sees inflation coming"), which can
+# itself push expected prices up and recreate a price puzzle. Jarocinski and
+# Karadi (2020) split surprises with sign restrictions on the co-movement of
+# rates and stock prices: rates up / stocks down = pure monetary policy
+# (jk_mp_pm), rates up / stocks up = information (jk_cbi_pm). jk_pc1 is the raw
+# surprise (MP + CBI).
+#
+# Identification (see src/proxy.py for details): the instrument is correlated
+# with the monetary shock (relevance) and uncorrelated with all other
+# structural shocks (exogeneity); for LP-IV also with past and future shocks.
+# No timing restrictions: output and prices may react within the month.
+#
+# Specifications (fixed before estimation, Gertler and Karadi 2015 style):
+#   US proxy SVAR: output, prices, commod, y2 (2-year Treasury; moves with
+#      forward guidance so still measures policy at the zero lower bound).
+#      VAR 1979-07 to 2019-12 (Volcker on, pre-COVID), 12 lags. Instrument
+#      covariances on the overlap with the instrument (Feb 1990 on).
+#   UK proxy SVAR: output, prices, commod, fx, y5 (5-year gilt: the only
+#      monthly gilt maturity available; Bank Rate was at its floor from 2009).
+#      VAR 1982-01 to 2019-12, 12 lags. UKMPD from Jun 1997; NaN months
+#      (unmeasured announcements) are left out of the first stage.
+#   Shocks are scaled to raise the yield by 1pp on impact. Bands: 90%
+#   Jentsch-Lunsford moving block bootstrap (REPS draws). Weak-IV-robust AR
+#   sets alongside (src/proxy.py). The UKMPD target and path factors are not
+#   summed: the workbook does not state their scaling, so the weights of a sum
+#   would be arbitrary.
+#   LP-IV: same variables as controls (12 lags), the yield instrumented,
+#   instrument months from the start of instrument coverage to 2019-12. Data
+#   before that supply only lags; outcomes stop at 2019-12.
+# The recursive comparison is a Cholesky VAR on exactly the same variables and
+# sample with the yield ordered last (iid residual bootstrap, as src/var.py),
+# so only the identification differs. The earlier spec C runs use the policy
+# rate and other samples, so they are not directly comparable.
+# Earlier sections are not changed.
+# ---------------------------------------------------------------------------
+
+HF_END = "2019-12"
+HF_VARS = {"US": ["output", "prices", "commod", "y2"],
+           "UK": ["output", "prices", "commod", "fx", "y5"]}
+HF_POLICY = {"US": "y2", "UK": "y5"}
+HF_POLICY_NAME = {"US": "2-year Treasury yield", "UK": "5-year gilt yield"}
+# (country, role, VAR start, instrument); primary runs first
+HF_RUNS = [
+    ("US", "primary", "1979-07", "jk_mp_pm"),
+    ("US", "info effect: raw surprise", "1979-07", "jk_pc1"),
+    ("US", "robustness: VAR from 1990", "1990-01", "jk_mp_pm"),
+    ("UK", "primary", "1982-01", "ukmpd_path"),
+    ("UK", "alternative: target factor", "1982-01", "ukmpd_target"),
+    ("UK", "robustness: MPC announcements only", "1982-01", "ukmpd_path_mpc"),
+    ("UK", "robustness: MPC announcements only", "1982-01", "ukmpd_target_mpc"),
+]
+# (country, role, first instrument month, instrument)
+HF_LP = [
+    ("US", "primary", "1990-02", "jk_mp_pm"),
+    ("UK", "primary", "1997-06", "ukmpd_path"),
+    ("UK", "alternative: target factor", "1997-06", "ukmpd_target"),
+]
+# Robustness (Stock-Watson 2018 lead-lag exogeneity): one lag of the instrument as a control
+HF_LP_ZLAG = [("UK", "robustness: 1 lag of instrument", "1997-06", "ukmpd_path")]
+HF_H = (12, 24, 36, 48)
+WEAK_F = 10          # Staiger-Stock rule of thumb
+MOP_F = 23           # Montiel Olea-Pflueger: ~23.1 for 10% worst-case bias, one instrument
+HF_RATE_POLICY = {"US": "rate", "UK": "rate"}
+HF_RATE_NAME = {"US": "Fed funds rate", "UK": "Bank Rate"}
+N_DROP = 5           # fragility check: drop this many largest |z| months
+
+
+def hf_proxy_run(country: str, start: str, instrument: str, reps: int = REPS,
+                 df_all: pd.DataFrame | None = None) -> dict:
+    df = (load(country) if df_all is None else df_all).loc[start:HF_END]
+    return proxy_svar(df[HF_VARS[country]], HF_POLICY[country], df[instrument],
+                      p=LAGS, horizon=HORIZON, reps=reps)
+
+
+def hf_policy_rate_first_stage(country: str, start: str, instrument: str,
+                               df_all: pd.DataFrame | None = None) -> dict:
+    """Post-hoc diagnostic: the same VAR and sample with the policy rate in place
+    of the yield (ordered in the same position); first stage only (no bootstrap)."""
+    df = (load(country) if df_all is None else df_all).loc[start:HF_END]
+    cols = [HF_RATE_POLICY[country] if c == HF_POLICY[country] else c for c in HF_VARS[country]]
+    res = proxy_svar(df[cols], HF_RATE_POLICY[country], df[instrument], p=LAGS, horizon=0, reps=0)
+    return res["first_stage"]
+
+
+def hf_drop_largest_first_stage(country: str, start: str, instrument: str, n_drop: int = N_DROP,
+                                df_all: pd.DataFrame | None = None) -> tuple:
+    """Fragility diagnostic: first stage of the primary VAR after setting the n_drop
+    largest |z| months (within the VAR residual span) to missing. Returns (first_stage, months)."""
+    df = (load(country) if df_all is None else df_all).loc[start:HF_END]
+    z = df[instrument].copy()
+    zr = z.iloc[LAGS:]
+    months = zr.abs().nlargest(n_drop).index
+    z.loc[months] = np.nan
+    res = proxy_svar(df[HF_VARS[country]], HF_POLICY[country], z, p=LAGS, horizon=0, reps=0)
+    return res["first_stage"], list(months)
+
+
+def hf_lp_run(country: str, z_start: str, instrument: str, response: str,
+              df_all: pd.DataFrame | None = None, instrument_lags: int = 0) -> dict:
+    df_all = load(country) if df_all is None else df_all
+    first = pd.Timestamp(z_start) - pd.DateOffset(months=LAGS)   # lags only
+    df = df_all.loc[first:HF_END, HF_VARS[country] + [instrument]].copy()
+    df.loc[: pd.Timestamp(z_start) - pd.DateOffset(months=1), instrument] = np.nan
+    return lp_iv(df, response, HF_POLICY[country], instrument, lags=LAGS, horizon=HORIZON,
+                 instrument_lags=instrument_lags)
+
+
+def _fmt_ar(kind, lo, hi) -> str:
+    if kind == "interval":
+        return f"[{lo:+.2f},{hi:+.2f}]"
+    if kind == "rays":
+        return f"(-inf,{lo:+.2f}]U[{hi:+.2f},inf)"
+    return "unbounded"
+
+
+def _weak_tag(F: float) -> str:
+    if F < WEAK_F:
+        return (f"WEAK INSTRUMENT (F < {WEAK_F}): bootstrap/Wald bands unreliable; "
+                "report the AR sets, which stay valid")
+    if F < MOP_F:
+        return f"F below the Montiel Olea-Pflueger ~{MOP_F} threshold: AR sets preferred"
+    return f"F >= {MOP_F}"
+
+
+def hf_surprises_analysis(lines: list, rows: list, boots: dict) -> None:
+    lines.append("\n=== High-frequency policy surprises (external instruments) ===")
+    lines.append("Recursive VARs cannot tell the central bank reacting to expected inflation from the effect")
+    lines.append("of policy. Announcement-window surprises are plausibly exogenous; Jarocinski-Karadi 'pure MP'")
+    lines.append("(jk_mp_pm) also strips out the information effect, which raw surprises (jk_pc1) contain.")
+    lines.append("Proxy SVAR (Gertler-Karadi 2015): VAR on the full sample, instrument covariances on the overlap.")
+    lines.append(f"{LAGS} lags. Shock scaled to +1pp in the yield (US 2-year, UK 5-year gilt) on impact.")
+    lines.append(f"Bands: 90% moving block bootstrap (Jentsch-Lunsford 2022, {REPS} draws). Under a weak instrument these")
+    lines.append("bands (and Wald bands) are unreliable and the bootstrap distribution is off-centre (the point estimate")
+    lines.append("can sit near a band edge). AR: 90% Anderson-Rubin set, which stays valid with weak instruments and is")
+    lines.append("the inference to report. It uses the block-bootstrap covariance of (numerator, gamma), so it is unbounded")
+    lines.append("whenever the bootstrap F below is under 2.71 (first stage not significant at 10%).")
+    lines.append("First stage: VAR residual of the yield on the instrument. HC1 F = robust t^2 (= effective F, one")
+    lines.append("instrument). Bootstrap F = gamma^2 / Var(gamma*) over the block-bootstrap draws, gamma = cov(u_yield, z).")
+    lines.append(f"Thresholds: rule of thumb {WEAK_F}; Montiel Olea-Pflueger ~{MOP_F} for 10% worst-case bias.")
+    lines.append("Recursive (same VAR): Cholesky on the same variables and sample, yield last, 90% iid bootstrap band.")
+    lines.append("UK NaN instrument months inside the sample (unmeasured announcements): 1998-07, 2001-03, 2003-04.")
+
+    data_all = {c: load(c) for c in ("US", "UK")}
+    hf = {}
+    for country, role, start, inst in HF_RUNS:
+        res = hf_proxy_run(country, start, inst, df_all=data_all[country])
+        hf[(country, role, inst)] = res
+        fs = res["first_stage"]
+        a, b = res["instrument_span"]
+        sample = f"proxy VAR {start} to {HF_END}"
+        lines.append(f"\n{country} proxy SVAR [{role}]  VAR {start} to {HF_END}, {', '.join(HF_VARS[country])}")
+        lines.append(f"  Instrument {inst}: {a:%Y-%m} to {b:%Y-%m}, {res['n_instrument']} months used. "
+                     f"First-stage F: HC1 {fs['F_robust']:.1f}, bootstrap {res['F_boot']:.1f} (non-robust {fs['F']:.1f}).")
+        lines.append(f"  gamma = {res['gamma']:+.4f}. {_weak_tag(min(fs['F_robust'], res['F_boot']))}")
+        if res["n_failed"]:
+            lines.append(f"  ({res['n_failed']} of {REPS} bootstrap draws discarded)")
+        rows.append(dict(country=country, sample=sample, method=f"proxy SVAR {inst} first-stage robust F",
+                         horizon=0, estimate=fs["F_robust"], lo=np.nan, hi=np.nan))
+        rows.append(dict(country=country, sample=sample, method=f"proxy SVAR {inst} first-stage bootstrap F",
+                         horizon=0, estimate=res["F_boot"], lo=np.nan, hi=np.nan))
+        rows.append(dict(country=country, sample=sample, method=f"proxy SVAR {inst} instrument months",
+                         horizon=0, estimate=res["n_instrument"], lo=np.nan, hi=np.nan))
+        for var in ["prices", "output"]:
+            j = res["names"].index(var)
+            s = {h: (res["point"][h, j], res["lo"][h, j], res["hi"][h, j]) for h in HF_H}
+            lines.append(f"  {var:7s} {_fmt(s, HF_H)}")
+            lines.append(f"  {'':7s} AR: " + "  ".join(
+                f"{h}m {_fmt_ar(*proxy_ar_set(res, var, h))}" for h in HF_H))
+            rows += [dict(country=country, sample=sample, method=f"proxy SVAR {inst} ({var})", horizon=h,
+                          estimate=v[0], lo=v[1], hi=v[2]) for h, v in s.items()]
+        if role == "primary":
+            df = data_all[country].loc[start:HF_END, HF_VARS[country]]
+            rec = bootstrap_irf(df, LAGS, HORIZON, HF_POLICY[country], reps=REPS)
+            boots[(country, f"hf {start} to {HF_END}", "recursive, yield last")] = rec
+            for var in ["prices", "output"]:
+                s = summarise(rec, var, HF_H)
+                lines.append(f"  Recursive (same VAR) {var:7s} {_fmt(s, HF_H)}")
+                rows += [dict(country=country, sample=sample, method=f"recursive same VAR, yield last ({var})",
+                              horizon=h, estimate=v[0], lo=v[1], hi=v[2]) for h, v in s.items()]
+
+    lines.append("\nLP-IV (Stock-Watson 2018): y(t+h) - y(t-1) on the yield at t, instrumented by the surprise;")
+    lines.append(f"controls: {LAGS} lags of all VAR variables. Band: point +/- t crit x max(Newey-West, HC1) se.")
+    lines.append("AR: weak-IV-robust 90% set (accepted under either NW or HC1). F: first-stage F given controls,")
+    lines.append("HC1 and with max(Newey-West, HC1) se (the convention used for the bands).")
+    lps = {}
+    for country, role, z_start, inst in HF_LP + HF_LP_ZLAG:
+        zlags = 1 if (country, role, z_start, inst) in HF_LP_ZLAG else 0
+        sample = f"LP-IV {z_start} to {HF_END}"
+        lines.append(f"\n{country} LP-IV [{role}]  instrument {inst}, months {z_start} to {HF_END} "
+                     f"(minus h at the end), policy {HF_POLICY[country]}")
+        for var in ["prices", "output"]:
+            lp = hf_lp_run(country, z_start, inst, var, df_all=data_all[country], instrument_lags=zlags)
+            lps[(country, role, inst, var)] = lp
+            F, Fm = lp["F_robust"], lp["F_max_se"]
+            tag = f"LP-IV {inst}" + (" zlag1" if zlags else "")
+            if var == "prices":
+                lines.append(f"  n at h=0: {lp['nobs'][0]}. First-stage F at h=0: HC1 {F[0]:.1f}, max-se {Fm[0]:.1f}; "
+                             f"range over h=0..{HORIZON}: HC1 {F.min():.1f} to {F.max():.1f}, "
+                             f"max-se {Fm.min():.1f} to {Fm.max():.1f}.")
+                lines.append(f"  {_weak_tag(min(F[0], Fm[0]))}")
+                rows.append(dict(country=country, sample=sample, method=f"{tag} first-stage robust F",
+                                 horizon=0, estimate=F[0], lo=F.min(), hi=F.max()))
+                rows.append(dict(country=country, sample=sample, method=f"{tag} first-stage max-se F",
+                                 horizon=0, estimate=Fm[0], lo=Fm.min(), hi=Fm.max()))
+            lines.append(f"  {var:7s} " + "  ".join(
+                f"{h}m {lp['point'][h]:+.2f} [{lp['lo'][h]:+.2f},{lp['hi'][h]:+.2f}]" for h in HF_H))
+            lines.append(f"  {'':7s} AR: " + "  ".join(
+                f"{h}m {_fmt_ar(lp['ar_kind'][h], lp['ar_lo'][h], lp['ar_hi'][h])}" for h in HF_H))
+            rows += [dict(country=country, sample=sample, method=f"{tag} ({var})", horizon=h,
+                          estimate=lp["point"][h], lo=lp["lo"][h], hi=lp["hi"][h]) for h in HF_H]
+
+    n_ar = 2 * len(HF_H) * (len(HF_RUNS) + len(HF_LP) + len(HF_LP_ZLAG))
+    lines.append(f"\nMultiple testing: this block reports {n_ar} pointwise 90% AR sets. About 10% would exclude a")
+    lines.append("given value by chance even if it were true, so isolated rejections (e.g. US jk_pc1 output at")
+    lines.append("36/48m, UK LP-IV output at 24m) are not findings. Note: the UK path LP-IV output AR sets with one")
+    lines.append("instrument lag exclude zero at 12-48m, all on the wrong (positive) side with implausible sizes.")
+    lines.append("Horizons share the same data, so these are not independent rejections; they are reported, not")
+    lines.append("interpreted as an output rise, and may reflect a violated LP-IV exogeneity assumption.")
+
+    lines.append("\nPost-hoc diagnostic (not primary): first-stage F with the POLICY RATE in place of the yield,")
+    lines.append("same VAR variables, ordering and samples, first stage only. Not used for any estimate above.")
+    strong, weak = [], []
+    for country, role, start, inst in HF_RUNS:
+        fs = hf_policy_rate_first_stage(country, start, inst, df_all=data_all[country])
+        (strong if fs["F_robust"] >= WEAK_F else weak).append(f"{country} {inst} ({start[:4]})")
+        fy = hf[(country, role, inst)]["first_stage"]
+        lines.append(f"  {country} VAR {start} to {HF_END}, {inst:17s} HC1 F: {HF_RATE_NAME[country]} "
+                     f"{fs['F_robust']:5.1f}  vs  {HF_POLICY[country]} {fy['F_robust']:4.1f}")
+        rows.append(dict(country=country, sample=f"proxy VAR {start} to {HF_END}",
+                         method=f"diagnostic {inst} first-stage robust F vs policy rate",
+                         horizon=0, estimate=fs["F_robust"], lo=np.nan, hi=np.nan))
+    if strong:
+        lines.append(f"  F >= {WEAK_F} against the policy rate: {', '.join(strong)}. These surprises are weak")
+        lines.append("  instruments for the 2-year/5-year yield at monthly frequency, not weak in general.")
+    if weak:
+        lines.append(f"  F < {WEAK_F} against the policy rate too: {', '.join(weak)}.")
+
+    country, role, start, inst = HF_RUNS[0]
+    fs, months = hf_drop_largest_first_stage(country, start, inst, df_all=data_all[country])
+    lines.append(f"\nFragility diagnostic: {country} primary ({inst}) HC1 F "
+                 f"{hf[(country, role, inst)]['first_stage']['F_robust']:.1f} -> {fs['F_robust']:.1f} after dropping the "
+                 f"{N_DROP} largest |z| months ({', '.join(f'{m:%Y-%m}' for m in sorted(months))}).")
+    rows.append(dict(country=country, sample=f"proxy VAR {start} to {HF_END}",
+                     method=f"diagnostic {inst} first-stage robust F, drop {N_DROP} largest |z|",
+                     horizon=0, estimate=fs["F_robust"], lo=np.nan, hi=np.nan))
+    plot_hf_surprises(hf, boots)
+    plot_us_info_effect(hf)
+
+
+def _band_proxy(ax, res, var, color, label, ls="-"):
+    j = res["names"].index(var)
+    x = np.arange(res["point"].shape[0])
+    ax.fill_between(x, res["lo"][:, j], res["hi"][:, j], color=color, alpha=0.15, lw=0)
+    ax.plot(x, res["point"][:, j], color=color, lw=2, ls=ls, label=label)
+
+
+def plot_hf_surprises(hf: dict, boots: dict) -> None:
+    primary = {"US": ("1979-07", "jk_mp_pm"), "UK": ("1982-01", "ukmpd_path")}
+    fig, axes = plt.subplots(2, 2, figsize=(12, 8), sharex=True)
+    for col, country in enumerate(["US", "UK"]):
+        start, inst = primary[country]
+        res = hf[(country, "primary", inst)]
+        rec = boots[(country, f"hf {start} to {HF_END}", "recursive, yield last")]
+        F = res["first_stage"]["F_robust"]
+        for row, var in enumerate(["prices", "output"]):
+            ax = axes[row, col]
+            _band(ax, rec, var, "#7f8c8d", "Recursive VAR, same variables and sample, yield ordered last")
+            _band_proxy(ax, res, var, "#c0392b", f"Proxy SVAR, instrument {inst} (F = {F:.1f})")
+            ax.axhline(0, color="black", lw=0.8)
+            what = "Price level" if var == "prices" else "Industrial production"
+            ax.set_title(f"{country} {start[:4]} to {HF_END[:4]}: {what.lower()} after +1pp\n"
+                         f"{HF_POLICY_NAME[country]} shock (first-stage F = {F:.1f}"
+                         f"{', WEAK' if F < WEAK_F else ''})", fontsize=10)
+            ax.grid(alpha=0.3)
+            ax.set_ylabel(f"% change in {what.lower()}")
+            if row == 1:
+                ax.set_xlabel("Months after shock")
+            ax.legend(frameon=False, fontsize=8)
+    fig.text(0.5, -0.02, f"Shaded: 90% bands (proxy: moving block bootstrap; recursive: iid residual bootstrap; "
+             f"{REPS} draws). {LAGS} lags.\nWhere first-stage F < {WEAK_F}, proxy bands are unreliable and off-centre "
+             "(point estimate can sit near a band edge); see the Anderson-Rubin sets in summary.txt.",
+             ha="center", fontsize=8, color="#555")
+    fig.tight_layout()
+    fig.savefig(OUT / "hf_surprises.png", dpi=150, bbox_inches="tight")
+
+
+def plot_us_info_effect(hf: dict) -> None:
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.4))
+    weak = [i for i, r in [("jk_mp_pm", "primary"), ("jk_pc1", "info effect: raw surprise")]
+            if hf[("US", r, i)]["first_stage"]["F_robust"] < WEAK_F]
+    for ax, var in zip(axes, ["prices", "output"]):
+        for inst, role, color, desc in [("jk_mp_pm", "primary", "#c0392b", "pure MP shock"),
+                                        ("jk_pc1", "info effect: raw surprise", "#2471a3", "raw surprise")]:
+            res = hf[("US", role, inst)]
+            F = res["first_stage"]["F_robust"]
+            _band_proxy(ax, res, var, color, f"{inst} ({desc}), F = {F:.1f}")
+        ax.axhline(0, color="black", lw=0.8)
+        what = "Price level" if var == "prices" else "Industrial production"
+        ax.set_title(f"US 1979 to 2019: {what.lower()} after +1pp 2-year yield shock\n"
+                     "Jarocinski-Karadi pure MP vs raw surprise (proxy SVAR)", fontsize=10)
+        ax.set_xlabel("Months after shock")
+        ax.set_ylabel(f"% change in {what.lower()}")
+        ax.grid(alpha=0.3)
+        ax.legend(frameon=False, fontsize=8)
+    note = (f"\nFirst-stage F < {WEAK_F} for {' and '.join(weak)}: those bands are unreliable and off-centre "
+            "(point estimate can sit near a band edge); see the Anderson-Rubin sets in summary.txt." if weak else "")
+    fig.text(0.5, -0.02, f"Shaded: 90% moving block bootstrap bands ({REPS} draws).{note}",
+             ha="center", fontsize=8, color="#555")
+    fig.tight_layout()
+    fig.savefig(OUT / "us_info_effect.png", dpi=150, bbox_inches="tight")
 
 
 if __name__ == "__main__":

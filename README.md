@@ -37,6 +37,11 @@ There are also other things that move both at once. Output and demand conditions
 4. **Going past 2007.** I swap the policy rate for the 5-year government bond yield and rerun to August 2026 (see below for why).
 5. **Local projections (Jordà, 2005).** A second way to get the same responses. For each horizon h, I regress the change in the variable from t−1 to t+h on today's rate, with the same controls and the same timing assumption as the VAR. Bands use the larger of Newey-West and HC1 standard errors, with t critical values.
 6. **Adding the exchange rate (UK).** I add the BIS sterling effective exchange rate to the UK model. Spec **D** orders it after Bank Rate (the pound can react to the rate within the month). Spec **D2** orders it before (the Bank can react to the pound within the month). Neither is ideal for an asset price, so I treat the two as bracketing the answer. I also add the 12-month change in the exchange rate as a control in the regression.
+7. **Announcement-day surprises as instruments.** The oil test pointed to the central bank reacting to inflation it expects. Market moves in a narrow window around a policy announcement shouldn't be driven by the economy, because economic news was already priced in just before. So they can separate the effect of policy from the central bank's reaction. I use them as external instruments in a proxy SVAR (Gertler and Karadi 2015 style) and in local projections (LP-IV).
+   - **US:** Jarocinski and Karadi (2020) "pure monetary policy" surprises. These also strip out the central bank information effect (a surprise hike can tell markets the Fed sees a stronger economy). Policy indicator: the 2-year Treasury yield. VAR 1979 to 2019, surprises from 1990.
+   - **UK:** Bank of England UKMPD path factor (primary) and target factor. Policy indicator: the 5-year gilt yield. VAR 1982 to 2019, surprises from 1997.
+
+   Same variables as spec C, with the yield in place of the policy rate (plus the exchange rate in the UK). The shock is scaled to +1 point in the yield. Bootstrap and Wald bands mislead when an instrument is weak, so I also report Anderson-Rubin (AR) sets, which stay valid when it is.
 
 My main samples stop at 2007. That's on purpose: from 2009 policy rates sat near zero for years (US until 2015, UK until 2021) and central banks used QE instead. A model built on rate changes breaks when rates can't move. But it also means the main results miss the 2022–23 rate rises, so I test the full period separately with bond yields.
 
@@ -90,6 +95,33 @@ So the problem isn't mainly the unusual shock periods. It's in normal times too,
 
 **The pound itself.** After 1992 it strengthens on impact, by **2.0%** [0.5, 3.4] under D, as theory says. Over 1975–2007 it first weakens (**−0.51%** [−0.91, −0.10]) and only strengthens by about 1% after 6 months. That is a mild "exchange rate puzzle". A possible cause: some large shocks may fall in sterling-crisis months (like 1976 and 1984–85), when the Bank raised rates to defend a falling pound. A recursive ordering can't separate those.
 
+### Announcement-day surprises
+
+![Announcement-day surprises](results/hf_surprises.png)
+
+**The instrument is weak in every run I set out in advance.** The robust (HC1) first-stage F is 4.1 to 6.5 in the US and 1.4 to 3.7 in the UK (LP-IV at impact; it falls as low as 1.1 at longer UK horizons), against a rule of thumb of 10. So the point estimates and bootstrap bands in the chart aren't reliable. The AR sets are the valid inference. In the UK primary proxy SVAR they are unbounded at every horizon, so they tell me nothing.
+
+**The surprises are weak for the yields, not in general.** In a post-hoc check (not part of the plan, first stage only), I swapped the yield for the policy rate:
+
+| Robust first-stage F (rule of thumb 10) | US | UK path | UK target |
+|---|---|---|---|
+| Yield I used (US 2-year, UK 5-year) | 5.5 | 2.4 | 3.2 |
+| Policy rate (post-hoc) | 28.7 | 1.1 | 15.0 |
+
+This suggests the main problem is my choice of policy indicator at monthly frequency, not the US surprises or the UK target factor. The UK path factor is weak for both. Gertler and Karadi used the 1-year yield, which isn't in my data.
+
+**What the US sets do say.** Per 1 point on the 2-year yield, the AR set for prices at 48 months is −3.22% to +0.85%. At the 90% level, that rules out price rises above about 0.85%, but not falls of about 3%. No primary run in either country shows a significant price response under the AR sets.
+
+**The US first stage rests on a few months.** Dropping the 5 largest surprise months cuts the F from 5.5 to 1.2.
+
+![US information effect](results/us_info_effect.png)
+
+**I can't test the information effect here.** The pure policy surprise and the raw surprise give overlapping results, so I can't tell them apart.
+
+**Rejections I don't read as findings.** A few AR sets exclude zero: US output with the raw surprise at 36 and 48 months, and UK output in the LP-IV (24 months in the main run, 12 to 48 months with one lag of the surprise), on the positive side and implausibly large. Horizons share the same data, so these aren't independent, and they may mean the LP-IV assumptions fail. This block has 88 pointwise 90% AR sets, so about 1 in 10 could reject by chance.
+
+So this step can neither confirm nor reject that the price puzzle comes from the identification method.
+
 ### Going past 2007
 
 ![Extended to 2026](results/extended_to_2026.png)
@@ -118,8 +150,9 @@ So the recent period doesn't overturn the theory, but this method can't confirm 
 | The pound strengthens after a rate rise | n/a | Yes after 1992 with the pound ordered after the rate (not clearly with it before); over 1975–2007 only after about 6 months |
 | Adding the exchange rate removes the UK price puzzle | n/a | No |
 | Local projections agree with the VAR | Prices yes; output only in the short run | Prices yes; output only in the short run |
+| Announcement-day surprises remove the price puzzle | Can't tell, instrument too weak for the 2-year yield | Can't tell, instrument too weak |
 
-**So far:** rate rises clearly slowed the economy before 2008. The effect on inflation is there, but it's weaker, slower and more dependent on the monetary regime than the textbook makes it sound. The UK price puzzle survives both a second method and the exchange rate. After 2008 this method can't pin it down.
+**So far:** rate rises clearly slowed the economy before 2008. The effect on inflation is there, but it's weaker, slower and more dependent on the monetary regime than the textbook makes it sound. The UK price puzzle survives both a second method and the exchange rate. Announcement-day surprises couldn't settle where it comes from yet, because the instrument was too weak for the yields I used. After 2008 this method can't pin it down.
 
 ### Limitations
 
@@ -131,12 +164,15 @@ So the recent period doesn't overturn the theory, but this method can't confirm 
 - UK CPI before 1988 comes from OECD data, spliced onto the ONS series
 - The main results stop at 2007. The extension to 2026 uses 5-year yields, which also move with things other than policy (QE, term premia, global bond demand)
 - The UK 5-year gilt series only starts in 1982
+- The announcement-day surprises are weak instruments for the 2-year and 5-year yields, so those results are inconclusive
+- The US first stage depends on a few large surprise months
+- The UK surprise file is an older third-party copy of the UKMPD. The Bank's April 2026 revision is not used
 
 ## What I expect next
 
 | Next step | What I expect |
 |---|---|
-| Rate surprises from central bank announcement days | I expect cleaner shocks. Studies using these (for example Miranda-Agrippino and Ricco, 2021) find prices fall, even after 1984. Should also fix the problem of the rate and the pound reacting to each other in the same month |
+| Redo the surprise analysis with the 1-year yield (Gertler and Karadi's choice) or the policy rate as the indicator | The post-hoc check suggests a much stronger first stage for the US surprises and the UK target factor, but not the UK path factor. The 1-year yield comes first, since the policy rate sat near zero for years in the sample. This would be a pre-specified replication of the standard design, not a search for a better answer. If the instrument is strong, I expect a clearer test of whether the price puzzle comes from the method |
 | Add central bank forecasts as controls | Should remove the "reacting to expected inflation" problem the oil test pointed to |
 | Shadow rates for 2009–2021 | A closer measure of policy at zero than bond yields; should give clearer post-2008 results |
 | Bias-corrected bootstrap (Kilian, 1998) for the VAR bands | Better centred bands, small changes to the results |
@@ -145,7 +181,7 @@ So the recent period doesn't overturn the theory, but this method can't confirm 
 
 ## Data
 
-US: FRED. UK: ONS (CPI, unemployment, industrial production), Bank of England (Bank Rate), OECD via FRED (CPI before 1988), BIS via FRED (sterling effective exchange rate). Details in [`data/README.md`](data/README.md).
+US: FRED. UK: ONS (CPI, unemployment, industrial production), Bank of England (Bank Rate), OECD via FRED (CPI before 1988), BIS via FRED (sterling effective exchange rate). Policy surprises: Jarocinski and Karadi (2020, updated) via the authors' GitHub, and the Bank of England UKMPD (Braun, Miranda-Agrippino and Saha, 2024). Details in [`data/README.md`](data/README.md).
 
 ## Run it
 
@@ -158,10 +194,11 @@ pytest                      # tests, including a check against statsmodels' VAR
 ## Structure
 
 ```
-run_analysis.py      regressions, VARs, local projections, oil-shock test, exchange rate, extension to 2026, charts
+run_analysis.py      regressions, VARs, local projections, oil-shock test, exchange rate, extension to 2026, policy surprises, charts
 src/load_data.py     builds the US and UK monthly panels
 src/var.py           VAR, impulse responses, bootstrap
 src/lp.py            local projections
+src/proxy.py         proxy SVAR, LP-IV, Anderson-Rubin sets
 tests/               unit tests
 data/raw/            source data as downloaded
 results/             summary tables and charts
