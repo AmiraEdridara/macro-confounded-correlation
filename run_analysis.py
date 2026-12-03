@@ -24,6 +24,7 @@ import statsmodels.api as sm
 
 from src.load_data import load
 from src.var import bootstrap_irf
+from src.lp import local_projection
 
 OUT = Path(__file__).resolve().parent / "results"
 LAGS = 12
@@ -75,8 +76,12 @@ def _window_clear(index: pd.DatetimeIndex, h: int) -> np.ndarray:
     return np.array(clear)
 
 
-def forecast_regression(df: pd.DataFrame, h: int, controls: bool, exclude_shocks: bool = False):
-    """Regress inflation h months ahead on today's rate (Newey-West errors)."""
+def forecast_regression(df: pd.DataFrame, h: int, controls: bool, exclude_shocks: bool = False,
+                        fx_control: bool = False):
+    """Regress inflation h months ahead on today's rate (Newey-West errors).
+    `fx_control` (UK only) adds the 12-month log change in the sterling
+    effective exchange rate to the controls; the default leaves earlier
+    results unchanged."""
     d = pd.DataFrame({"y": df["infl"].shift(-h), "rate": df["rate"]})
     if controls:
         d["infl"] = df["infl"]
@@ -84,6 +89,8 @@ def forecast_regression(df: pd.DataFrame, h: int, controls: bool, exclude_shocks
         d["unemp"] = df["unemp"]
         d["output_growth"] = df["output"].diff(12)
         d["commod_growth"] = df["commod"].diff(12)
+    if fx_control:
+        d["fx_growth"] = df["fx"].diff(12)
     d = d.dropna()
     if exclude_shocks:
         d = d[_window_clear(d.index, h)]
@@ -175,6 +182,8 @@ def main() -> None:
                                  horizon=h, estimate=pt, lo=lo, hi=hi))
 
     extended_analysis(lines, rows, boots)
+    lp_analysis(lines, rows, boots)
+    fx_analysis(lines, rows, boots)
 
     text = "\n".join(lines)
     print(text)
@@ -313,6 +322,198 @@ def plot_output_responses(boots: dict) -> None:
     axes[0].set_ylabel("% change in industrial production")
     fig.tight_layout()
     fig.savefig(OUT / "output_response.png", dpi=150, bbox_inches="tight")
+
+
+# ---------------------------------------------------------------------------
+# Robustness: Jorda (2005) local projections with the same recursive
+# identification as VAR spec C (rate ordered last; output, prices, commodity
+# prices enter at t; 12 lags of all four). Bands use max(Newey-West, HC1) se
+# and a t critical value (see src/lp.py).
+# Uses the same samples as the VAR; nothing above is changed.
+# ---------------------------------------------------------------------------
+
+LP_SAMPLES = [("US", "1965-01", "2007-12", "main"),
+              ("UK", "1975-01", "2007-12", "main"),
+              ("UK", "1992-10", "2007-12", "inflation targeting")]
+LP_PRE_SHOCK = ["output", "prices", "commod"]
+
+
+def lp_analysis(lines: list, rows: list, boots: dict) -> None:
+    spec = "C: + commodity prices"
+    cols = SPECS[spec]
+    lines.append("\n=== Local projections (spec C) vs VAR ===")
+    lines.append("Jorda (2005) LP: y(t+h) - y(t-1) on rate(t), controlling for output, prices, commod at t")
+    lines.append(f"and {LAGS} lags of all four. Response (%) to +1pp rate shock. LP: estimate [90% band].")
+    lines.append("LP band: point +/- t(0.95, resid df) x max(Newey-West se [maxlags h+1], HC1 se).")
+    lines.append("VAR: spec C point estimate [90% bootstrap band].")
+    lps = {}
+    for country, start, end, label in LP_SAMPLES:
+        data = load(country).loc[start:end, cols].dropna()
+        boot = boots[(country, label, spec)]
+        lines.append(f"\n{country} {start} to {end} ({label})")
+        for var in ["prices", "output"]:
+            lp = local_projection(data, var, "rate", LP_PRE_SHOCK, LAGS, HORIZON)
+            lps[(country, label, var)] = lp
+            s = summarise(boot, var)
+            lines.append(f"  {var}:")
+            for h in (12, 24, 36, 48):
+                pt, lo, hi = s[h]
+                lines.append(f"    {h}m  LP {lp['point'][h]:+.2f} [{lp['lo'][h]:+.2f},{lp['hi'][h]:+.2f}]"
+                             f"  VAR {pt:+.2f} [{lo:+.2f},{hi:+.2f}]  (LP n={lp['nobs'][h]})")
+                rows.append(dict(country=country, sample=label, method=f"LP C ({var})", horizon=h,
+                                 estimate=lp["point"][h], lo=lp["lo"][h], hi=lp["hi"][h]))
+    plot_lp_vs_var(lps, boots)
+
+
+def plot_lp_vs_var(lps: dict, boots: dict) -> None:
+    spec = "C: + commodity prices"
+    panels = [(c, s, e, l) for c, s, e, l in LP_SAMPLES]
+    fig, axes = plt.subplots(2, len(panels), figsize=(5.5 * len(panels), 7.6), sharex=True)
+    for col, (country, start, end, label) in enumerate(panels):
+        for row, var in enumerate(["prices", "output"]):
+            ax = axes[row, col]
+            _band(ax, boots[(country, label, spec)], var, "#2471a3", "VAR spec C (90% bootstrap band)")
+            lp = lps[(country, label, var)]
+            x = np.arange(len(lp["point"]))
+            ax.fill_between(x, lp["lo"], lp["hi"], color="#c0392b", alpha=0.15, lw=0)
+            ax.plot(x, lp["point"], color="#c0392b", lw=2, ls="--", label="Local projection (90% band, max of HAC/HC1 se)")
+            ax.axhline(0, color="black", lw=0.8)
+            what = "Price level" if var == "prices" else "Industrial production"
+            ax.set_title(f"{country} {start[:4]} to {end[:4]} ({label}): {what.lower()}\n"
+                         f"after +1pp {RATE_NAME[country]} shock")
+            ax.grid(alpha=0.3)
+            if col == 0:
+                ax.set_ylabel(f"% change in {what.lower()}")
+            if row == 1:
+                ax.set_xlabel("Months after shock")
+    axes[0, 0].legend(frameon=False, fontsize=8)
+    fig.text(0.5, -0.01, "Both methods: rate ordered last, controls output, prices, commodity prices, 12 lags.",
+             ha="center", fontsize=8, color="#555")
+    fig.tight_layout()
+    fig.savefig(OUT / "lp_vs_var.png", dpi=150, bbox_inches="tight")
+
+
+# ---------------------------------------------------------------------------
+# UK: adding the exchange rate (fx = 100 x log sterling NEER, BIS narrow,
+# higher = stronger pound). Motivation: the Bank of England reacts to sterling,
+# and a stronger pound lowers import prices, so leaving fx out of a small open
+# economy VAR can bias the price response (Kim and Roubini, 2000).
+#
+# Identifying assumptions (recursive / Cholesky, +1pp Bank Rate shock):
+#   D  (output, prices, commod, rate, fx): fx is ordered after the rate. The
+#      exchange rate is a fast-moving asset price, so it may respond to the
+#      rate shock within the month; the Bank does not react to same-month fx
+#      moves, only to past fx (12 lags). The rate shock still hits output and
+#      prices only from the next month. Note that with fx last, the rate shock
+#      is identified exactly as if fx entered through its lags only.
+#   D2 (output, prices, commod, fx, rate): fx is ordered before the rate. The
+#      Bank reacts to same-month fx, but the pound cannot respond to the rate
+#      shock within the month (its impact response is zero by construction).
+# Neither ordering is fully satisfactory for an asset price (the classic
+# simultaneity problem, Kim and Roubini 2000 use non-recursive restrictions);
+# running both brackets the answer.
+# Same samples, lags (12), horizon, bootstrap reps and seed as spec C above.
+# Earlier sections are not changed.
+# ---------------------------------------------------------------------------
+
+FX_SPECS = {
+    "D: + exchange rate": ["output", "prices", "commod", "rate", "fx"],
+    "D2: fx before rate": ["output", "prices", "commod", "fx", "rate"],
+}
+# LP counterparts: D -> fx enters through lags only; D2 -> fx at t is a control
+FX_LP = {
+    "D: + exchange rate": dict(pre_shock=["output", "prices", "commod"], lagged_only=["fx"]),
+    "D2: fx before rate": dict(pre_shock=["output", "prices", "commod", "fx"], lagged_only=[]),
+}
+
+
+def _fmt(s: dict, horizons) -> str:
+    return "  ".join(f"{h}m {s[h][0]:+.2f} [{s[h][1]:+.2f},{s[h][2]:+.2f}]" for h in horizons)
+
+
+def fx_analysis(lines: list, rows: list, boots: dict) -> None:
+    spec_c = "C: + commodity prices"
+    df_all = load("UK")
+    lines.append("\n=== UK: adding the exchange rate ===")
+    lines.append("fx = 100 x log sterling NEER (BIS narrow; higher = stronger pound). +1pp Bank Rate shock, 12 lags.")
+    lines.append("D: output, prices, commod, rate, fx (fx after rate: can react within the month).")
+    lines.append("D2: output, prices, commod, fx, rate (fx before rate: Bank reacts to same-month fx).")
+    lines.append("VAR: point [90% bootstrap band]. LP: point [90% band, max(Newey-West, HC1) se, t crit]. Regression: coef (se).")
+    lps = {}
+    for start, end, label in SAMPLES["UK"]:
+        df = df_all.loc[start:end]
+        lines.append(f"\nUK {start} to {end} ({label})")
+        for spec, cols in FX_SPECS.items():
+            data = df[cols].dropna()
+            boots[("UK", label, spec)] = bootstrap_irf(data, LAGS, HORIZON, "rate", reps=REPS)
+
+        for var in ["prices", "output"]:
+            lines.append(f"  VAR {var} (%):")
+            for spec in [spec_c, *FX_SPECS]:
+                s = summarise(boots[("UK", label, spec)], var)
+                lines.append(f"    {spec:24s} {_fmt(s, (12, 24, 36, 48))}")
+                if spec != spec_c:
+                    tag = "" if var == "prices" else f" ({var})"
+                    rows += [dict(country="UK", sample=label, method=f"VAR {spec}{tag}", horizon=h,
+                                  estimate=v[0], lo=v[1], hi=v[2]) for h, v in s.items()]
+
+        lines.append("  VAR exchange rate (%, + = stronger pound):")
+        for spec in FX_SPECS:
+            s = summarise(boots[("UK", label, spec)], "fx", horizons=(0, 1, 3, 6, 12, 24, 48))
+            lines.append(f"    {spec:24s} {_fmt(s, s.keys())}")
+            rows += [dict(country="UK", sample=label, method=f"VAR {spec} (fx)", horizon=h,
+                          estimate=v[0], lo=v[1], hi=v[2]) for h, v in s.items()]
+
+        lines.append("  LP price level (%):")
+        cols = ["output", "prices", "commod", "rate", "fx"]
+        data = df[cols].dropna()
+        for spec, kw in FX_LP.items():
+            lp = local_projection(data, "prices", "rate", kw["pre_shock"], LAGS, HORIZON,
+                                  lagged_only=kw["lagged_only"])
+            lps[(label, spec)] = lp
+            lines.append(f"    {spec:24s} " + "  ".join(
+                f"{h}m {lp['point'][h]:+.2f} [{lp['lo'][h]:+.2f},{lp['hi'][h]:+.2f}]" for h in (24, 48))
+                + f"  (n={lp['nobs'][24]}/{lp['nobs'][48]})")
+            short = spec.split(":")[0]
+            rows += [dict(country="UK", sample=label, method=f"LP {short} (prices)", horizon=h,
+                          estimate=lp["point"][h], lo=lp["lo"][h], hi=lp["hi"][h]) for h in (12, 24, 36, 48)]
+
+        lines.append("  Regression, inflation h months ahead on rate, with controls (pp):")
+        for h in (12, 24):
+            b0, se0, n0 = forecast_regression(df, h, controls=True)
+            b1, se1, n1 = forecast_regression(df, h, controls=True, fx_control=True)
+            lines.append(f"    h={h:2d} without fx {b0:+.2f} (se {se0:.2f}, n={n0})"
+                         f"   with 12m fx change {b1:+.2f} (se {se1:.2f}, n={n1})")
+            rows.append(dict(country="UK", sample=label, method="regression with controls + fx", horizon=h,
+                             estimate=b1, lo=b1 - 1.645 * se1, hi=b1 + 1.645 * se1))
+    plot_exchange_rate(boots)
+
+
+def plot_exchange_rate(boots: dict) -> None:
+    spec_c, spec_d = "C: + commodity prices", "D: + exchange rate"
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.4))
+    for ax, (start, end, label) in zip(axes[:2], SAMPLES["UK"]):
+        _band(ax, boots[("UK", label, spec_c)], "prices", "#7f8c8d", "C: without exchange rate")
+        _band(ax, boots[("UK", label, spec_d)], "prices", "#2471a3", "D: with exchange rate (fx after rate)")
+        ax.set_title(f"UK {start[:4]} to {end[:4]} ({label}):\nprice level after +1pp Bank Rate shock")
+        ax.set_ylabel("% change in price level")
+    ax = axes[2]
+    start, end, label = SAMPLES["UK"][0]
+    _band(ax, boots[("UK", label, spec_d)], "fx", "#16a085", f"{start[:4]} to {end[:4]} (main)")
+    start, end, label = SAMPLES["UK"][1]
+    _band(ax, boots[("UK", label, spec_d)], "fx", "#8e44ad", f"{start[:4]} to {end[:4]} (inflation targeting)")
+    ax.set_title("UK: sterling effective exchange rate\nafter +1pp Bank Rate shock (spec D)")
+    ax.set_ylabel("% change in sterling NEER (+ = stronger)")
+    for ax in axes:
+        ax.axhline(0, color="black", lw=0.8)
+        ax.set_xlabel("Months after shock")
+        ax.grid(alpha=0.3)
+        ax.legend(frameon=False, fontsize=8)
+    fig.text(0.5, -0.02, f"Shaded areas: 90% bootstrap bands ({REPS} draws). Recursive VAR, {LAGS} lags. "
+             "D orders output, prices, commodity prices, Bank Rate, exchange rate.",
+             ha="center", fontsize=8, color="#555")
+    fig.tight_layout()
+    fig.savefig(OUT / "uk_exchange_rate.png", dpi=150, bbox_inches="tight")
 
 
 if __name__ == "__main__":
