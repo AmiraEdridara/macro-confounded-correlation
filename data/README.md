@@ -66,7 +66,7 @@ Source: Marek Jarocinski's GitHub, https://github.com/marekjarocinski/jkshocks_u
 
 | File | Columns | Coverage |
 |---|---|---|
-| `raw/us_mp_surprises.csv` | Provider's monthly file `shocks_fed_jk_m.csv` (summed by the provider, 0 in months with no FOMC announcement). Columns renamed only: `JK_PC1` (policy surprise factor), `JK_SP500` (S&P 500 surprise, 100 x log change), `JK_MP_PM`, `JK_CBI_PM` ("poor man's" sign restrictions), `JK_MP_MEDIAN`, `JK_CBI_MEDIAN` (median rotation) | Feb 1990 to Sep 2026, every month, 298 nonzero |
+| `raw/us_mp_surprises.csv` | Provider's monthly file `shocks_fed_jk_m.csv` (summed by the provider, 0 in months with no FOMC announcement). Columns renamed only: `JK_PC1` (policy surprise factor), `JK_SP500` (S&P 500 surprise, 100 x log change), `JK_MP_PM`, `JK_CBI_PM` ("poor man's" sign restrictions), `JK_MP_MEDIAN`, `JK_CBI_MEDIAN` (median rotation) | Feb 1990 to Sep 2026, every month. Nonzero months: 298 for PC1, 200 for MP_pm, 109 for CBI_pm. The "poor man's" MP and CBI shocks are also 0 in months classified as the other shock type |
 | `raw/us_mp_surprises_jk_meetings.csv` | Provider's `shocks_fed_jk_t.csv`, one row per announcement: `date`, `time` (announcement time as given, US Eastern), same shock columns | 334 announcements, 8 Feb 1990 to 16 Sep 2026 |
 
 Units: `JK_PC1` is the first principal component of 30-minute surprises in MP1, FF4, ED2, ED3 and ED4 (SOFR futures from 2022), scaled to the standard deviation of the ED4 surprise, so % p.a. MP and CBI shocks are in the same units. Positive = tightening. MP + CBI = PC1, except at 5 announcements with no S&P 500 data (22 Jan 2008, 8 Oct 2008, 9 May 2010, 15 Mar 2020, 23 Mar 2020), all unscheduled or off-hours, where the provider sets MP and CBI to 0 but keeps PC1. `JK_SP500` is blank in those 4 months (Jan 2008, Oct 2008, May 2010, Mar 2020).
@@ -91,7 +91,7 @@ Monthly values (`src/load_data.py`): `ukmpd_target`, `ukmpd_path`, `ukmpd_qe` su
 
 Checks: the CSV matches the workbook's `factors` sheet exactly (all 415 rows). The workbook's own mean and standard deviation rows recompute exactly from these rows (its std formula includes the mean row, a quirk of the file).
 
-Famous dates (monthly, all events, Target / Path / QE): Nov 2008 (150bp cut) -0.516 / -0.022 / +0.061; Aug 2016 (cut plus QE) -0.035 / +0.021 / -0.069, MPC-only QE -0.119; Sep 2022 (50bp when 75bp was priced) -0.161 / +0.039 / +0.126; Aug 2023 (25bp hike, some expected 50) -0.050 / -0.053 / +0.023.
+Famous dates (monthly, all events, Target / Path / QE): Nov 2008 (150bp cut) -0.516 / -0.022 / +0.061; Aug 2016 (cut plus QE) -0.035 / +0.021 / -0.069, MPC-only QE -0.119; Sep 2022 (50bp when 75bp was priced) -0.161 / +0.039 / +0.126; Aug 2023 (25bp hike, some expected 50) -0.051 / -0.053 / +0.023.
 
 ### Not obtained
 
