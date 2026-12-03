@@ -48,6 +48,14 @@ Output gap = `100 * (GDPC1 - GDPPOT) / GDPPOT`.
 
 The Bank of England database has monthly gilt yields at 5, 10 and 20 years only, so the 5-year is used for both countries.
 
+## Exchange rate
+
+| File | Columns | Source | Coverage |
+|---|---|---|---|
+| `raw/uk_neer_bis_narrow.csv` | NEER_NARROW: sterling nominal effective exchange rate, narrow basket (27 economies), monthly average, index 2020=100. Higher means a stronger pound | BIS via FRED, series NNGBBIS | Jan 1964 to Jul 2026 |
+
+The BIS narrow index is used because it goes back to 1964, covering the full UK sample. It is checked against FRED at 13 dates across the range, and its largest monthly moves match known events (the 1967 devaluation, leaving the ERM in 1992, late 2008, the Brexit vote in 2016).
+
 ## Notes
 
 The ONS CPI starts in 1988, so `src/load_data.py` extends it back using the OECD series' growth rates, rescaled to match ONS in January 1988. The two indexes differ in level by about 3% because of vintage and rounding differences.

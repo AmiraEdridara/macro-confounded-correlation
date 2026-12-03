@@ -10,6 +10,7 @@ Each panel has the same columns so the same model can run on both countries:
     unemp    unemployment rate, %
     y5       5-year government bond yield, % (US Treasury / UK gilt)
     y2       2-year Treasury yield, % (US only)
+    fx       log sterling nominal effective exchange rate x 100 (UK only, higher = stronger)
 """
 
 from pathlib import Path
@@ -80,6 +81,8 @@ def load_uk() -> pd.DataFrame:
     out["unemp"] = ons["UNEMP"]
     gilt = _monthly_index(pd.read_csv(RAW / "uk_gilt_5y.csv", index_col=0))["GILT_5Y"]
     out["y5"] = gilt.reindex(out.index)
+    neer = _monthly_index(pd.read_csv(RAW / "uk_neer_bis_narrow.csv", index_col=0))["NEER_NARROW"]
+    out["fx"] = 100 * np.log(neer.reindex(out.index))  # higher = stronger pound
     return out
 
 
